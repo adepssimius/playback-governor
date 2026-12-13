@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "playback-governor"
+description = "Hold back background work while a media server is playing."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = ["PyYAML>=5.4"]
+dynamic = ["version"]
+
+[project.scripts]
+playback-governor = "playback_governor.__main__:main"
+
+[tool.setuptools]
+packages = ["playback_governor", "playback_governor.actions"]
+
+[tool.setuptools.dynamic]
+version = { attr = "playback_governor.__version__" }

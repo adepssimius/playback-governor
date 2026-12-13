@@ -1,0 +1,23 @@
+# playback-governor beside Emby, qBittorrent and SABnzbd on one Docker host.
+# Put config.yaml (from config.example.yaml) next to this file.
+services:
+  playback-governor:
+    image: ghcr.io/adepssimius/playback-governor:latest
+    restart: unless-stopped
+    volumes:
+      - ./config.yaml:/etc/playback-governor/config.yaml:ro
+      - governor-state:/state
+    secrets:
+      - emby-api-key
+      - sabnzbd-api-key
+    ports:
+      - "9090:9090"   # Prometheus metrics; remove if you do not scrape them
+
+secrets:
+  emby-api-key:
+    file: ./secrets/emby-api-key
+  sabnzbd-api-key:
+    file: ./secrets/sabnzbd-api-key
+
+volumes:
+  governor-state:

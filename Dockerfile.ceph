@@ -1,0 +1,16 @@
+# The image for the ceph-scrub action. It is built on the Ceph image because
+# the ceph command must match the cluster's release. That image already has
+# Python and PyYAML, so the governor is only copied in.
+#
+# Build for another release with: --build-arg CEPH_VERSION=v18
+ARG CEPH_VERSION=v19
+FROM quay.io/ceph/ceph:${CEPH_VERSION}
+
+COPY playback_governor /opt/playback-governor/playback_governor
+ENV PYTHONPATH=/opt/playback-governor PYTHONUNBUFFERED=1
+RUN python3 -m playback_governor --version && mkdir -p /state
+
+# The ceph command needs /etc/ceph/ceph.conf and a keyring. Mount them, or
+# write them at startup as examples/kubernetes-rook-ceph.yaml does.
+EXPOSE 9090
+ENTRYPOINT ["python3", "-m", "playback_governor"]

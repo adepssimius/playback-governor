@@ -1,0 +1,92 @@
+# playback-governor on Kubernetes, without Ceph.
+# Create the Secret first:
+#   kubectl create secret generic playback-governor-keys \
+#     --from-file=emby=./emby-api-key --from-file=sabnzbd=./sabnzbd-api-key
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: playback-governor
+data:
+  config.yaml: |
+    state:
+      type: file
+      path: /state/state.json
+    sources:
+      - name: emby
+        type: emby
+        url: http://emby.media.svc.cluster.local:8096
+        api_key_file: /etc/keys/emby
+    actions:
+      - name: seeding
+        type: qbittorrent
+        url: http://qbittorrent.media.svc.cluster.local:8080
+      - name: usenet
+        type: sabnzbd
+        url: http://sabnzbd.media.svc.cluster.local:8080
+        api_key_file: /etc/keys/sabnzbd
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: playback-governor-state
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 16Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: playback-governor
+spec:
+  replicas: 1
+  # Recreate: two governors at once would each keep their own list.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: playback-governor
+  template:
+    metadata:
+      labels:
+        app: playback-governor
+    spec:
+      securityContext:
+        fsGroup: 65534
+      containers:
+        - name: playback-governor
+          image: ghcr.io/adepssimius/playback-governor:latest
+          ports:
+            - name: metrics
+              containerPort: 9090
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/playback-governor
+            - name: keys
+              mountPath: /etc/keys
+              readOnly: true
+            - name: state
+              mountPath: /state
+      volumes:
+        - name: config
+          configMap:
+            name: playback-governor
+        - name: keys
+          secret:
+            secretName: playback-governor-keys
+        - name: state
+          persistentVolumeClaim:
+            claimName: playback-governor-state

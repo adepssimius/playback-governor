@@ -1,0 +1,53 @@
+# playback-governor configuration. Every key is shown; most have defaults.
+
+poll_interval: 20        # seconds between polls of the media servers
+release_grace: 180       # seconds with nothing playing before actions release.
+                         # Long enough for an episode change or a seek.
+heartbeat_interval: 300  # seconds between status lines in the log
+metrics_port: 9090       # Prometheus metrics on /metrics. 0 turns it off.
+
+# What the governor must remember across a restart, such as which torrents
+# it stopped. Put the file on a volume that outlives the container.
+state:
+  type: file             # file | ceph-config-key | memory
+  path: /state/state.json
+  # type: ceph-config-key
+  # key: playback-governor/state
+
+# Media servers. A session counts while it plays and is not paused.
+sources:
+  - name: main
+    type: emby           # emby | jellyfin
+    url: http://emby:8096
+    # A secret can be given three ways. A file is the form to prefer.
+    api_key_file: /run/secrets/emby-api-key
+    # api_key_env: EMBY_API_KEY
+    # api_key: 0123456789abcdef
+
+# What to hold back. Each action can have its own threshold:
+#   min_bitrate_mbps: 0   any playing session triggers it (the default)
+#   min_bitrate_mbps: 8   only sessions whose SOURCE file is 8 Mb/s or more
+actions:
+  # Stop seeding, keep downloads running.
+  - name: seeding
+    type: qbittorrent
+    url: http://qbittorrent:8080
+    scope: completed     # completed = finished torrents only | all = every torrent
+    # Leave these out if qBittorrent bypasses authentication for this client.
+    # username: admin
+    # password_file: /run/secrets/qbittorrent-password
+
+  # Pause the SABnzbd queue.
+  - name: usenet
+    type: sabnzbd
+    url: http://sabnzbd:8080
+    api_key_file: /run/secrets/sabnzbd-api-key
+
+  # Pause Ceph scrubs. Needs the -ceph image and a working `ceph` command.
+  - name: scrub
+    type: ceph-scrub
+    min_bitrate_mbps: 8
+    max_deep_scrub_age_days: 45   # never pause if any PG is older than this
+    max_backlog_fraction: 0.25    # never pause if more PGs than this are overdue
+    daily_cap_seconds: 21600      # never pause for more than this per UTC day
+    pg_check_interval: 300        # seconds between backlog checks

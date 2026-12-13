@@ -1,0 +1,122 @@
+# playback-governor with the ceph-scrub action, in a Rook cluster's namespace.
+# It reads the monitor addresses and the admin key the way Rook's toolbox
+# does, and keeps its state in the Ceph config-key store, so it needs no
+# volume. Change the namespace to the one your CephCluster is in.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: playback-governor
+  namespace: rook-ceph
+data:
+  config.yaml: |
+    state:
+      type: ceph-config-key
+      key: playback-governor/state
+    sources:
+      - name: emby
+        type: emby
+        url: http://emby.media.svc.cluster.local:8096
+        api_key_file: /etc/keys/emby
+    actions:
+      - name: scrub
+        type: ceph-scrub
+        min_bitrate_mbps: 8
+      - name: seeding
+        type: qbittorrent
+        url: http://qbittorrent.media.svc.cluster.local:8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: playback-governor
+  namespace: rook-ceph
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: playback-governor
+  template:
+    metadata:
+      labels:
+        app: playback-governor
+    spec:
+      # Long enough to clear the scrub flags at shutdown.
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: playback-governor
+          image: ghcr.io/adepssimius/playback-governor:ceph
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -eu
+              mon_endpoints=$(sed 's/[a-z0-9_-]\+=//g' /etc/rook/mon-endpoints)
+              cat <<EOF > /etc/ceph/ceph.conf
+              [global]
+              mon_host = ${mon_endpoints}
+
+              [${ROOK_CEPH_USERNAME}]
+              keyring = /etc/ceph/keyring
+              EOF
+              cat <<EOF > /etc/ceph/keyring
+              [${ROOK_CEPH_USERNAME}]
+              key = $(cat /var/lib/rook-ceph-mon/secret.keyring)
+              EOF
+              exec python3 -m playback_governor
+          env:
+            - name: ROOK_CEPH_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: rook-ceph-mon
+                  key: ceph-username
+          ports:
+            - name: metrics
+              containerPort: 9090
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/playback-governor
+            - name: keys
+              mountPath: /etc/keys
+              readOnly: true
+            - name: ceph-config
+              mountPath: /etc/ceph
+            - name: mon-endpoint-volume
+              mountPath: /etc/rook
+            - name: ceph-admin-secret
+              mountPath: /var/lib/rook-ceph-mon
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: playback-governor
+        - name: keys
+          secret:
+            secretName: playback-governor-keys
+        - name: ceph-config
+          emptyDir: {}
+        - name: mon-endpoint-volume
+          configMap:
+            name: rook-ceph-mon-endpoints
+            items:
+              - key: data
+                path: mon-endpoints
+        - name: ceph-admin-secret
+          secret:
+            secretName: rook-ceph-mon
+            items:
+              - key: ceph-secret
+                path: secret.keyring
