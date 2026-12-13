@@ -12,21 +12,29 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        # 3.9 is what the Ceph image has; 3.13 is what the small image has.
-        python: ["3.9", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.13"   # what the small image has
       - run: pip install .
       - run: python -m unittest discover -s tests -t . -v
       - run: python -m playback_governor --version
 
+  # The same tests inside the Ceph image, with its own Python (3.9) and its
+  # own PyYAML. That is the runtime of the -ceph variant, and GitHub's
+  # runners no longer offer a Python that old.
+  test-ceph-image:
+    runs-on: ubuntu-latest
+    container: quay.io/ceph/ceph:v19
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 --version
+      - run: python3 -m unittest discover -s tests -t . -v
+      - run: python3 -m playback_governor --version
+
   image:
-    needs: test
+    needs: [test, test-ceph-image]
     runs-on: ubuntu-latest
     permissions:
       contents: read
