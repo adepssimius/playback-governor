@@ -46,7 +46,8 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: playback-governor
-          image: ghcr.io/adepssimius/playback-governor:ceph
+          # The tag names the Ceph release in the image. Match your cluster.
+          image: ghcr.io/adepssimius/playback-governor:ceph-v19
           command:
             - /bin/bash
             - -c

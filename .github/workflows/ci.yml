@@ -22,7 +22,7 @@ jobs:
       - run: python -m playback_governor --version
 
   # The same tests inside the Ceph image, with its own Python (3.9) and its
-  # own PyYAML. That is the runtime of the -ceph variant, and GitHub's
+  # own PyYAML. That is the runtime of the ceph-v19 variant, and GitHub's
   # runners no longer offer a Python that old.
   test-ceph-image:
     runs-on: ubuntu-latest
@@ -45,9 +45,13 @@ jobs:
           - dockerfile: Dockerfile
             suffix: ""
             latest: latest
+            ceph: ""
+          # One entry per Ceph release. The tag names the release, because
+          # the ceph command in the image must match the cluster's.
           - dockerfile: Dockerfile.ceph
-            suffix: "-ceph"
-            latest: ceph
+            suffix: "-ceph-v19"
+            latest: ceph-v19
+            ceph: v19
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
@@ -74,9 +78,11 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
+          build-args: |
+            CEPH_VERSION=${{ matrix.ceph }}
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.dockerfile }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.dockerfile }}
+          cache-from: type=gha,scope=${{ matrix.latest }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.latest }}

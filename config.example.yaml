@@ -43,7 +43,7 @@ actions:
     url: http://sabnzbd:8080
     api_key_file: /run/secrets/sabnzbd-api-key
 
-  # Pause Ceph scrubs. Needs the -ceph image and a working `ceph` command.
+  # Pause Ceph scrubs. Needs a ceph-vNN image and a working `ceph` command.
   - name: scrub
     type: ceph-scrub
     min_bitrate_mbps: 8

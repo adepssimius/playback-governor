@@ -11,7 +11,7 @@ def ceph(*args, timeout=60):
                              timeout=timeout)
     except FileNotFoundError:
         raise ActionError("the ceph command is not in this image; "
-                          "use the -ceph image variant")
+                          "use a ceph-vNN image tag, such as ceph-v19")
     except subprocess.TimeoutExpired:
         raise ActionError("ceph %s timed out after %ds" % (" ".join(args), timeout))
     if out.returncode != 0:

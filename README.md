@@ -39,7 +39,7 @@ playing. A session counts while it plays and is not paused.
 |---|---|---|
 | `qbittorrent` | Stops finished torrents (seeding). Downloads keep running. With `scope: all`, stops every torrent. | qBittorrent 4 or 5 |
 | `sabnzbd` | Pauses the download queue. | An API key |
-| `ceph-scrub` | Sets `noscrub` and `nodeep-scrub`, within safety limits. | The `-ceph` image |
+| `ceph-scrub` | Sets `noscrub` and `nodeep-scrub`, within safety limits. | A `ceph-vNN` image |
 
 ### qbittorrent
 
@@ -100,12 +100,16 @@ There are two images. Both are built for `amd64` and `arm64`.
 | Image | Use it for |
 |---|---|
 | `ghcr.io/adepssimius/playback-governor:latest` | Everything except `ceph-scrub`. Small. |
-| `ghcr.io/adepssimius/playback-governor:ceph` | `ceph-scrub`. Built on `quay.io/ceph/ceph:v19`. |
+| `ghcr.io/adepssimius/playback-governor:ceph-v19` | `ceph-scrub`. Contains the `ceph` command from Ceph 19 (Squid). |
 
-Releases are also tagged by version: `0.1.0` and `0.1.0-ceph`.
+Releases are also tagged by version: `0.1.0` and `0.1.0-ceph-v19`.
 
-The `ceph` image is large because the `ceph` command must match the
-cluster's release. To build it for another release:
+The second image exists only because the scrub action runs the `ceph`
+command, and that command must match the cluster's release. It is built on
+`quay.io/ceph/ceph:v19`, which makes it large. The tag names the Ceph
+release it contains. Both images hold the same governor code.
+
+To build it for another release:
 
 ```
 docker build -f Dockerfile.ceph --build-arg CEPH_VERSION=v18 -t playback-governor:ceph-v18 .
