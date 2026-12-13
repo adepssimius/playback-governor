@@ -37,7 +37,7 @@ playing. A session counts while it plays and is not paused.
 
 | Type | What it does while media plays | Needs |
 |---|---|---|
-| `qbittorrent` | Stops finished torrents (seeding). Downloads keep running. With `scope: all`, stops every torrent. | qBittorrent 4.1 or later |
+| `qbittorrent` | Stops finished torrents (seeding). Downloads keep running. With `scope: all`, stops every torrent. | qBittorrent 4 or 5 |
 | `sabnzbd` | Pauses the download queue. | An API key |
 | `ceph-scrub` | Sets `noscrub` and `nodeep-scrub`, within safety limits. | The `-ceph` image |
 
@@ -209,7 +209,10 @@ Prometheus metrics are served on `:9090/metrics`.
 - **Automated tests** run every action against fake services, on Python 3.9
   and 3.13. They cover a restart during playback, failed calls, and the
   cases where the user had already stopped or paused something.
-- **Against real services:** Emby 4.9, qBittorrent 5.0 and Ceph 19 (Squid).
+- **Against real services:** the session query on Emby 4.9; the stop, start
+  and force-start calls on qBittorrent 5.0; the flag and backlog reads on
+  Ceph 19 (Squid). The scrub pause logic ran in production in an earlier
+  form before it became this project.
 - **Against fakes only, so far:** Jellyfin, SABnzbd and qBittorrent 4. If one
   of them does not work for you, please open an issue.
 
